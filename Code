@@ -1,0 +1,146 @@
+import tkinter as tk
+from tkinter import ttk, messagebox
+import matplotlib.pyplot as plt
+import os
+from datetime import datetime
+
+# File to save expenses
+FILE_NAME = "expenses.txt"
+
+
+# -------- Function to Add Expense --------
+def add_expense():
+    date = entry_date.get()
+    category = entry_category.get()
+    description = entry_description.get()
+    amount = entry_amount.get()
+
+    if not (date and category and description and amount):
+        messagebox.showwarning("Input Error", "Please fill all fields")
+        return
+
+    try:
+        amount = float(amount)
+    except ValueError:
+        messagebox.showwarning("Input Error", "Amount must be a number")
+        return
+
+    with open(FILE_NAME, "a") as file:
+        file.write(f"{date} | {category} | {description} | {amount}\n")
+
+    messagebox.showinfo("Success", "Expense added successfully!")
+    clear_fields()
+    load_expenses()
+
+
+# -------- Function to Clear Input Fields --------
+def clear_fields():
+    entry_date.delete(0, tk.END)
+    entry_category.delete(0, tk.END)
+    entry_description.delete(0, tk.END)
+    entry_amount.delete(0, tk.END)
+
+
+# -------- Function to Load Expenses --------
+def load_expenses():
+    for row in tree.get_children():
+        tree.delete(row)
+
+    if not os.path.exists(FILE_NAME):
+        return
+
+    with open(FILE_NAME, "r") as file:
+        for line in file:
+            data = line.strip().split(" | ")
+            if len(data) == 4:
+                tree.insert("", tk.END, values=data)
+
+
+# -------- Function to Show Summary Report --------
+def show_report():
+    if not os.path.exists(FILE_NAME):
+        messagebox.showwarning("No Data", "No expenses recorded yet")
+        return
+
+    categories = {}
+    total = 0
+
+    with open(FILE_NAME, "r") as file:
+        for line in file:
+            parts = line.strip().split(" | ")
+            if len(parts) == 4:
+                category = parts[1]
+                try:
+                    amount = float(parts[3])
+                except ValueError:
+                    continue
+                total += amount
+                categories[category] = categories.get(category, 0) + amount
+
+    if not categories:
+        messagebox.showwarning("No Data", "No valid expenses to show")
+        return
+
+    plt.figure(figsize=(6, 6))
+    plt.pie(categories.values(), labels=categories.keys(), autopct="%1.1f%%")
+    plt.title(f"Expense Distribution (Total: ₹{total})")
+    plt.show()
+
+
+# -------- GUI Setup --------
+root = tk.Tk()
+root.title("Personal Expense Tracker")
+root.geometry("800x500")
+root.config(bg="#f4f4f4")
+
+# ----- Input Frame -----
+frame_input = tk.Frame(root, bg="#e0e0e0", padx=10, pady=10)
+frame_input.pack(fill="x")
+
+tk.Label(frame_input, text="Date (YYYY-MM-DD):", bg="#e0e0e0").grid(row=0, column=0, sticky="w")
+entry_date = tk.Entry(frame_input)
+entry_date.grid(row=0, column=1, padx=5)
+
+tk.Label(frame_input, text="Category:", bg="#e0e0e0").grid(row=1, column=0, sticky="w")
+entry_category = tk.Entry(frame_input)
+entry_category.grid(row=1, column=1, padx=5)
+
+tk.Label(frame_input, text="Description:", bg="#e0e0e0").grid(row=2, column=0, sticky="w")
+entry_description = tk.Entry(frame_input)
+entry_description.grid(row=2, column=1, padx=5)
+
+tk.Label(frame_input, text="Amount (₹):", bg="#e0e0e0").grid(row=3, column=0, sticky="w")
+entry_amount = tk.Entry(frame_input)
+entry_amount.grid(row=3, column=1, padx=5)
+
+btn_add = tk.Button(frame_input, text="Add Expense", command=add_expense, bg="#4CAF50", fg="white")
+btn_add.grid(row=4, column=0, columnspan=2, pady=5)
+
+# ----- Expense List -----
+frame_list = tk.Frame(root, bg="#f4f4f4", padx=10, pady=10)
+frame_list.pack(fill="both", expand=True)
+
+columns = ("Date", "Category", "Description", "Amount")
+tree = ttk.Treeview(frame_list, columns=columns, show="headings", height=12)
+for col in columns:
+    tree.heading(col, text=col)
+    tree.column(col, width=150)
+tree.pack(fill="both", expand=True)
+
+# ----- Buttons -----
+frame_buttons = tk.Frame(root, bg="#f4f4f4")
+frame_buttons.pack(fill="x", pady=10)
+
+btn_load = tk.Button(frame_buttons, text="Refresh", command=load_expenses, bg="#2196F3", fg="white")
+btn_load.pack(side="left", padx=5)
+
+btn_report = tk.Button(frame_buttons, text="Show Report", command=show_report, bg="#FF9800", fg="white")
+btn_report.pack(side="left", padx=5)
+
+btn_exit = tk.Button(frame_buttons, text="Exit", command=root.quit, bg="#f44336", fg="white")
+btn_exit.pack(side="right", padx=5)
+
+# Load existing expenses on startup
+load_expenses()
+
+root.mainloop()
